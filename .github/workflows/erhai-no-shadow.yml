@@ -1,0 +1,56 @@
+name: Erhai no-shadow test build
+on:
+  workflow_dispatch:
+  push:
+    branches: [erhai-no-shadow-v1.0.7]
+permissions:
+  contents: read
+concurrency:
+  group: erhai-no-shadow-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pack:
+    if: github.repository == 'lester2pastm/hermes-agent'
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      CI: '1'
+      HERMES_DESKTOP_VARIANT: light
+      HERMES_BUILD_COMMIT: ${{ github.sha }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '26.15.1'
+      - name: Install pinned build dependencies
+        run: |
+          test "$(uname -m)" = arm64
+          npm install --global pnpm@12.15.0
+          pnpm install --frozen-lockfile --filter . --filter 'hermes...'
+      - name: Build and package
+        run: pnpm --filter hermes run pack
+      - name: Verify and archive macOS bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apps=(apps/desktop/release/mac-arm64/*.app)
+          test "${#apps[@]}" = 1
+          app="${apps[0]}"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          test "$(lipo -archs "$app/Contents/MacOS/$exe")" = arm64
+          test ! -e "$app/Contents/Resources/agent-payload"
+          codesign --verify --deep --strict "$app"
+          mkdir -p artifacts
+          ditto -c -k --sequesterRsrc --keepParent "$app" artifacts/Hermes-Light-No-Shadow-macOS-arm64.zip
+          (cd artifacts && shasum -a 256 *.zip > SHA256SUMS && du -h *.zip)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: Hermes-Light-No-Shadow-macOS-arm64
+          path: artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

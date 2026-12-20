@@ -1589,6 +1589,8 @@ function applyWindowTranslucency(win, changed = { backing: true, material: true,
 // deliberately not chat windows.
 function chatWindowSurfaceOptions() {
   return {
+    // Reduce native window compositing costs on macOS without changing GPU acceleration.
+    ...(IS_MAC ? { hasShadow: false } : {}),
     vibrancy: IS_MAC ? vibrancyForTranslucency(translucencyState) : undefined,
     // Pin the material to its ACTIVE appearance: several NSVisualEffectView
     // materials collapse to a shared inactive look when the window blurs
