@@ -30,6 +30,7 @@ jobs:
           test "$(uname -m)" = arm64
           npm install --global pnpm@12.15.0
           pnpm install --frozen-lockfile --filter . --filter 'hermes...'
+          node scripts/build/electron-runtime.mjs --source .
       - name: Build and package
         run: pnpm --filter hermes run pack
       - name: Verify and archive macOS bundle
