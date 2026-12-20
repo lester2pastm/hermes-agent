@@ -44,6 +44,8 @@ jobs:
           exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
           test "$(lipo -archs "$app/Contents/MacOS/$exe")" = arm64
           test ! -e "$app/Contents/Resources/agent-payload"
+          # Use upstream's local-build signing helper on this test artifact only.
+          python3 -c 'from pathlib import Path; import sys; from hermes_cli.main_desktop import _desktop_macos_local_codesign; sys.exit(0 if _desktop_macos_local_codesign(Path(sys.argv[1]), desktop_dir=Path("apps/desktop")) else 1)' "$app"
           codesign --verify --deep --strict "$app"
           mkdir -p artifacts
           ditto -c -k --sequesterRsrc --keepParent "$app" artifacts/Hermes-Light-No-Shadow-macOS-arm64.zip
